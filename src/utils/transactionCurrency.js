@@ -41,6 +41,7 @@ export const resolveWalletTransactionOriginalCurrency = (transaction = {}) => fi
 );
 
 export const resolveWalletTransactionExecutionCurrency = (transaction = {}, fallback = '') => firstCurrencyCode(
+  transaction?.executionCurrency,
   transaction?.originalCurrency,
   resolveSnapshotExecutionCurrency(transaction?.financialSnapshot),
   resolveOrderExecutionCurrency(transaction?.order),

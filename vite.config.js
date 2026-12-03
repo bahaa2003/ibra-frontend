@@ -8,8 +8,11 @@ import { dirname } from 'path';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(({ mode, command }) => {
+  const env = { ...loadEnv(mode, '.', ''), ...process.env };
+  if (command === 'build' && env.VITE_DATA_PROVIDER && env.VITE_DATA_PROVIDER !== 'real') {
+    throw new Error('Production builds require VITE_DATA_PROVIDER=real');
+  }
   return {
     plugins: [react(), tailwindcss()],
     define: {

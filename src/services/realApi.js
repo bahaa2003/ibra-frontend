@@ -11,6 +11,7 @@
  */
 
 import axios from 'axios';
+import { isSessionInvalidation } from '../utils/sessionPolicy';
 import { devLogger } from '../utils/devLogger';
 import { normalizePaymentGroups } from '../utils/paymentSettings';
 import {
@@ -129,6 +130,23 @@ const writeAuthState = (nextState) => {
   localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(root));
 };
 
+const walletRequest = async (method, url, data) => {
+  const actor = getStoredAuthState()?.user?.id || getStoredAuthState()?.user?._id;
+  const storageKey = 'wallet-operation:' + actor + ':' + url.split('/').slice(0,-1).join('/');
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([method,url,data])));
+  const fingerprint = Array.from(new Uint8Array(bytes), x=>x.toString(16).padStart(2,'0')).join('');
+  const prior = safeParseJson(localStorage.getItem(storageKey),null);
+  if (prior && prior.fingerprint !== fingerprint) throw new Error('A financial operation has an uncertain result. Retry its original details or contact support before starting another operation.');
+  const operation = prior || { key:crypto.randomUUID(), fingerprint };
+  localStorage.setItem(storageKey, JSON.stringify(operation));
+  try {
+    const response = await http.request({ method,url,data,headers:{ 'Idempotency-Key':operation.key } });
+    localStorage.removeItem(storageKey); return response;
+  } catch (error) {
+    if (error.status >= 400 && error.status < 500 && ![408,409,429].includes(error.status)) localStorage.removeItem(storageKey);
+    throw error;
+  }
+};
 const getStoredToken = () => String(getStoredAuthState()?.token || '').trim() || null;
 const getStoredRefreshToken = () => {
   const state = getStoredAuthState();
@@ -207,27 +225,7 @@ const isPublicAuthRequest = (url = '') => {
   );
 };
 
-const isTokenAuthError = (error) => {
-  const status = Number(error?.response?.status || 0);
-  const code = String(error?.response?.data?.code || '').toLowerCase();
-  const message = String(
-    error?.response?.data?.message
-    || error?.response?.data?.error
-    || error?.message
-    || ''
-  ).toLowerCase();
-
-  const looksLikeTokenFailure = (
-    /jwt|token/.test(message) && /expired|invalid|missing|malformed|revoked/.test(message)
-  ) || [
-    'token_expired',
-    'jwt_expired',
-    'invalid_token',
-    'auth_token_invalid',
-  ].includes(code);
-
-  return status === 401 || looksLikeTokenFailure;
-};
+const isTokenAuthError = isSessionInvalidation;
 
 const wrapHttpError = (error) => {
   const msg =
@@ -286,7 +284,7 @@ const flushRefreshQueue = (error, token) => {
 
 http.interceptors.request.use((config) => {
   const token = getStoredToken();
-  if (token) {
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
@@ -298,12 +296,20 @@ http.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error?.config || {};
+    if (error?.response?.data?.code === 'STEP_UP_REQUIRED' && !originalRequest._mfaRetried) {
+      return new Promise((resolve,reject) => window.dispatchEvent(new CustomEvent('ibra-step-up', {detail:{
+        complete: () => { originalRequest._mfaRetried=true; delete originalRequest.headers.Authorization; resolve(http(originalRequest)); },
+        cancel: () => reject(wrapHttpError(error)),
+      }})));
+    }
     const unauthorized = isTokenAuthError(error);
     const skipAuthHandling = isPublicAuthRequest(originalRequest?.url);
 
-    if (unauthorized && !skipAuthHandling) {
+    const sentToken=String(originalRequest.headers?.Authorization||'').replace(/^Bearer /,'');
+    const staleResponse=sentToken && sentToken!==getStoredToken();
+    if (unauthorized && !skipAuthHandling && !staleResponse) {
       const refreshToken = getStoredRefreshToken();
-      const canRetryWithRefresh = !refreshUnsupported && Boolean(refreshToken) && !originalRequest._retryWithRefresh;
+      const canRetryWithRefresh = false; // IBRA does not issue refresh tokens.
 
       if (canRetryWithRefresh) {
         originalRequest._retryWithRefresh = true;
@@ -1032,7 +1038,7 @@ const providerToBE = (fe) => {
 
   // API token: FE may store it in apiKey, bearerToken, or apiToken
   const token = fe.bearerToken || fe.apiKey || fe.apiToken;
-  if (token !== undefined) body.apiToken = token;
+  if (token) body.apiToken = token;
 
   // Active status
   if (fe.isActive !== undefined) body.isActive = fe.isActive;
@@ -1307,6 +1313,12 @@ const realApi = {
 
   // ── Auth ──────────────────────────────────────────────────────────────────
   auth: {
+    mfa: async (action, payload = {}) => {
+      const res = await http.post('/auth/mfa/' + action, payload);
+      const data = unwrap(res);
+      if (data.token) setStoredAuthTokens(data.token, null);
+      return data.user ? {...data,user:normaliseUser({...data.user,mfaEnrollmentRequired:Boolean(data.requiresMfaEnrollment)})} : data;
+    },
     login: async (email, password) => {
       const res = await http.post('/auth/login', { email, password });
       const data = unwrap(res);
@@ -1314,13 +1326,14 @@ const realApi = {
       if (data?.requires2FA) {
         return {
           requires2FA: true,
+          method: data.method || 'email',
           tempToken: data.tempToken || '',
           requestId: data.requestId || '',
           email: data.email || email || '',
         };
       }
 
-      const user = normaliseUser(data.user);
+      const user = normaliseUser({...data.user, mfaEnrollmentRequired: Boolean(data.requiresMfaEnrollment)});
       const token = data.token || data.accessToken || null;
       const refreshToken = data.refreshToken ?? data.refresh_token ?? null;
       // Persist tokens for subsequent requests
@@ -1328,13 +1341,10 @@ const realApi = {
       return { user, token };
     },
 
-    verify2FA: async ({ tempToken, otp }) => {
-      const res = await http.post('/auth/verify-2fa', {
-        tempToken,
-        otp,
-      });
+    verify2FA: async ({ tempToken, otp, method }) => {
+      const res = await http.post(method === 'totp' ? '/auth/mfa/verify' : '/auth/verify-2fa', { tempToken, ...(otp.length === 32 ? {recoveryCode:otp} : {otp}) });
       const data = unwrap(res);
-      const user = normaliseUser(data.user);
+      const user = normaliseUser({...data.user, mfaEnrollmentRequired: Boolean(data.requiresMfaEnrollment)});
       const token = data.token || data.accessToken || null;
       const refreshToken = data.refreshToken ?? data.refresh_token ?? null;
       setStoredAuthTokens(token, refreshToken);
@@ -1349,6 +1359,7 @@ const realApi = {
     enable2FA: async ({ requestId, otp }) => {
       const res = await http.post('/auth/2fa/enable', { requestId, otp });
       const data = unwrap(res);
+      if(data.token)setStoredAuthTokens(data.token,null);
       return {
         ...data,
         user: normaliseUser(data.user),
@@ -1359,6 +1370,7 @@ const realApi = {
     disable2FA: async ({ currentPassword }) => {
       const res = await http.post('/auth/2fa/disable', { currentPassword });
       const data = unwrap(res);
+      if(data.token)setStoredAuthTokens(data.token,null);
       return {
         ...data,
         user: normaliseUser(data.user),
@@ -1386,7 +1398,7 @@ const realApi = {
           canAccessApp: false,
         };
       }
-      if (callbackStatus && !params.get('token')) {
+      if (callbackStatus && !params.get('code')) {
         return {
           user: null,
           token: null,
@@ -1396,10 +1408,28 @@ const realApi = {
         };
       }
 
-      const token = params.get('token');
+      const code = params.get('code');
+      if (code) {
+        const verifier = sessionStorage.getItem('ibra-oauth-verifier');
+        window.history.replaceState({}, '', window.location.pathname);
+        sessionStorage.removeItem('ibra-oauth-verifier');
+        const response = await http.post('/auth/oauth/exchange', { code, verifier });
+        const data = unwrap(response);
+        if (data.completionToken) return { ...data, profileCompletionToken: data.completionToken };
+        if (data.requires2FA) return data;
+        if (!data.token) return { ...data, status: String(data.user?.status || 'pending').toLowerCase(), redirectTo: '/account-pending' };
+        setStoredAuthTokens(data.token, null);
+        return { ...data, user: normaliseUser({...data.user, mfaEnrollmentRequired:Boolean(data.requiresMfaEnrollment)}) };
+      }
+      const token = null;
       if (!token) {
         // Initiate the redirect
-        window.location.href = `${API_BASE}/auth/google`;
+        const bytes = crypto.getRandomValues(new Uint8Array(32));
+        const verifier = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        sessionStorage.setItem('ibra-oauth-verifier', verifier);
+        const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+        const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        window.location.href = API_BASE + '/auth/google?challenge=' + challenge;
         // Return a promise that never resolves (page will redirect)
         return new Promise(() => { });
       }
@@ -1432,7 +1462,7 @@ const realApi = {
         phone: userData.phone || '',
       });
       const data = unwrap(res);
-      const user = normaliseUser(data.user);
+      const user = normaliseUser({...data.user, mfaEnrollmentRequired: Boolean(data.requiresMfaEnrollment)});
       return { user };
     },
 
@@ -1444,7 +1474,7 @@ const realApi = {
     completeGoogleProfile: async ({ completionToken, phone }) => {
       const res = await http.post('/auth/google/complete-profile', { completionToken, phone });
       const data = unwrap(res);
-      return { ...data, user: normaliseUser(data.user) };
+      return { ...data, user: normaliseUser({...data.user, mfaEnrollmentRequired:Boolean(data.requiresMfaEnrollment)}) };
     },
 
     getProfile: async (_userId) => {
@@ -1466,14 +1496,14 @@ const realApi = {
       }
     },
 
-    logout: async () => {
-      clearStoredSession();
+    logout: async (suppliedToken) => {
+      const logoutToken = suppliedToken || getStoredToken();
 
       try {
-        await http.post('/auth/logout');
+        await http.post('/auth/mfa/logout', {}, { headers: { Authorization: `Bearer ${logoutToken}` } });
       } catch {
-        // Some backend deployments do not expose a logout endpoint.
-      }
+        // Offline logout clears this browser; server revocation needs connectivity.
+      } finally { clearStoredSession(); }
 
       return { success: true };
     },
@@ -2105,14 +2135,14 @@ const realApi = {
      */
     addCoins: async (userId, amount, _actorContext) => {
       if (amount >= 0) {
-        const res = await http.post(`/admin/wallets/${userId}/add`, {
+        const res = await walletRequest('post', `/admin/wallets/${userId}/add`, {
           amount: Math.abs(amount),
           description: 'Admin balance top-up',
           reason: 'Admin balance top-up',
         });
         return unwrap(res)?.transaction || unwrap(res);
       }
-      const res = await http.post(`/admin/wallets/${userId}/deduct`, {
+      const res = await walletRequest('post', `/admin/wallets/${userId}/deduct`, {
         amount: Math.abs(amount),
         description: 'Admin balance deduction',
         reason: 'Admin balance deduction',
@@ -2126,25 +2156,9 @@ const realApi = {
 
       const normalizedBalance = toFiniteNumber(balance, 0);
 
-      // Try the dedicated set-balance endpoint first
-      const requestPlan = [
-        { method: 'put', url: `/admin/wallets/${normalizedUserId}/set`, payload: { targetBalance: normalizedBalance, description: 'Admin set balance' } },
-        { method: 'patch', url: `/admin/wallets/${normalizedUserId}`, payload: { walletBalance: normalizedBalance } },
-        { method: 'patch', url: `/admin/users/${normalizedUserId}`, payload: { walletBalance: normalizedBalance } },
-      ];
-
-      let lastError = null;
-      for (const { method, url, payload } of requestPlan) {
-        try {
-          const res = await http[method](url, payload);
-          const data = unwrap(res);
-          return data?.user ? normaliseUser(data.user) : normaliseUser(data);
-        } catch (error) {
-          lastError = error;
-        }
-      }
-
-      throw lastError || new Error('Unable to set wallet balance.');
+      const response = await walletRequest('put', '/admin/wallets/' + normalizedUserId + '/set', {
+        targetBalance: normalizedBalance, description:'Admin set balance' });
+      return unwrap(response);
     },
 
     /**
@@ -2252,6 +2266,7 @@ const realApi = {
       if (updates.phone !== undefined) body.phone = updates.phone;
       if (updates.username !== undefined) body.username = updates.username;
       if (updates.password !== undefined) body.password = updates.password;
+      if (updates.currentPassword !== undefined) body.currentPassword = updates.currentPassword;
       // Admin-only fields
       if (updates.groupId !== undefined) body.groupId = updates.groupId;
       if (updates.verified !== undefined) body.verified = updates.verified;
@@ -2657,7 +2672,7 @@ const realApi = {
         body.dynamicData = orderData.dynamicData;
       }
 
-      const endpoints = isAdmin() ? ['/orders', '/me/orders'] : ['/me/orders', '/orders'];
+      const endpoints = ['/me/orders'];
       const requestConfig = orderData?.idempotencyKey
         ? { headers: { 'Idempotency-Key': String(orderData.idempotencyKey) } }
         : undefined;
@@ -2665,7 +2680,7 @@ const realApi = {
 
       for (const endpoint of endpoints) {
         try {
-          const res = await http.post(endpoint, body, requestConfig);
+          const res = await walletRequest('post', endpoint, body);
           const data = unwrap(res);
           return { order: normaliseOrder(data?.order || data) };
         } catch (error) {
@@ -3026,7 +3041,7 @@ const realApi = {
       if (updates.isActive !== undefined) body.isActive = updates.isActive;
       if (updates.applyDebtAdjustment) body.applyDebtAdjustment = true;
 
-      const res = await http.patch(`/admin/currencies/${code}`, body);
+      const res = body.applyDebtAdjustment ? await walletRequest('patch', `/admin/currencies/${code}`, body) : await http.patch(`/admin/currencies/${code}`, body);
       const data = unwrap(res);
       const currency = normaliseCurrency(data?.currency || data);
       const debtAdjustment = data?.debtAdjustment || null;

@@ -217,6 +217,7 @@ const TwoFactorCard = ({ userId, email, emailChangedPending = false }) => {
 
     try {
       const response = await accountSecurityApi.verifyEmailCode({ userId, email, requestId, code: otp });
+      if(response?.token)useAuthStore.setState({token:response.token});
       updateUserSession(response?.user || { isTwoFactorEnabled: true, twoFactorEnabled: true });
       setIsEnabled(true);
       setStatus(STATUS.ENABLED);
@@ -268,6 +269,7 @@ const TwoFactorCard = ({ userId, email, emailChangedPending = false }) => {
     setIsDisabling(true);
     try {
       const response = await accountSecurityApi.disableTwoFactor({ userId, currentPassword: disablePassword });
+      if(response?.token)useAuthStore.setState({token:response.token});
       updateUserSession(response?.user || { isTwoFactorEnabled: false, twoFactorEnabled: false });
       setIsEnabled(false);
       setStatus(STATUS.DISABLED);

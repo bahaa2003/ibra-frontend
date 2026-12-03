@@ -1,4 +1,6 @@
-import React from 'react';
+import React, {useEffect} from 'react';
+import AuthenticatorCard from '../account/AuthenticatorCard';
+import StepUpDialog from './StepUpDialog';
 import { Navigate, useLocation } from 'react-router-dom';
 import useAuthStore from '../../store/useAuthStore';
 import {
@@ -16,6 +18,16 @@ import {
 const ProtectedRoute = ({ children, roles = [], permissions = [] }) => {
   const { user, isAuthenticated, blockedStatus } = useAuthStore();
   const location = useLocation();
+  const token=useAuthStore(state=>state.token);
+  useEffect(()=>{
+    if(!token)return;
+    let expiry;
+    try {expiry=JSON.parse(atob(token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch{return;}
+    const check=()=>{if(Date.now()>=expiry)useAuthStore.getState().logout();};
+    check();const timer=setTimeout(check,Math.max(0,Math.min(expiry-Date.now(),2147483647)));
+    window.addEventListener('focus',check);document.addEventListener('visibilitychange',check);
+    return()=>{clearTimeout(timer);window.removeEventListener('focus',check);document.removeEventListener('visibilitychange',check);};
+  },[token]);
   const normalizedStatus = normalizeAccountStatus(user?.status || blockedStatus);
   const blockedRoute = getAccountAccessRoute(normalizedStatus);
 
@@ -35,6 +47,8 @@ const ProtectedRoute = ({ children, roles = [], permissions = [] }) => {
     return <Navigate to="/complete-phone" replace />;
   }
 
+  if (user?.mfaEnrollmentRequired) return <AuthenticatorCard restricted />;
+
   const fallbackPath = getDefaultRouteForRole(user?.role);
 
   if (roles.length > 0 && !hasRequiredRole(user?.role, roles)) {
@@ -46,7 +60,7 @@ const ProtectedRoute = ({ children, roles = [], permissions = [] }) => {
     return <Navigate to={fallbackPath} replace />;
   }
 
-  return children;
+  return <>{children}<StepUpDialog /></>;
 };
 
 export const AdminRoute = ({ children, permissions = [] }) => (

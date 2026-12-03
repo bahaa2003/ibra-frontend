@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { ShieldCheck } from 'lucide-react';
 import Card from '../components/ui/Card';
+import AuthenticatorCard from '../components/account/AuthenticatorCard';
 import TwoFactorCard from '../components/account/TwoFactorCard';
 import useAuthStore from '../store/useAuthStore';
 import { useLanguage } from '../context/LanguageContext';
@@ -53,6 +54,7 @@ const AccountSecurity = () => {
       </motion.section>
 
       <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
+        <AuthenticatorCard />
         <TwoFactorCard userId={user?.id} email={String(user?.email || '')} emailChangedPending={false} />
       </motion.section>
     </div>

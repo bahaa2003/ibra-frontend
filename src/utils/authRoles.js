@@ -118,3 +118,10 @@ export const getDefaultRouteForRole = (role) => {
 export const getLogoTargetForRole = () => {
   return '/dashboard';
 };
+
+export const sanitizePersistedUser = (user) => {
+  if (!user) return null;
+  const safe = { ...user };
+  for (const key of ['apiToken','password','twoFactorOtp','twoFactorTempToken','sessionVersion','totpSecret','totpLastStep','recoveryHashes','recoveryCodes','secret','otpauthUri','qrDataUrl']) delete safe[key];
+  return safe;
+};

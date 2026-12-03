@@ -489,7 +489,7 @@ const Account = () => {
 
     try {
       setIsSaving(true);
-      await updateUserProfile(user.id, { password: passwordForm.next }, user);
+      await updateUserProfile(user.id, { password: passwordForm.next, currentPassword: passwordForm.current }, user);
       setPasswordForm({ current: '', next: '', confirm: '' });
       setShowPassword({ current: false, next: false, confirm: false });
       setIsPasswordModalOpen(false);

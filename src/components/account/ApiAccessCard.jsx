@@ -105,7 +105,7 @@ const ApiAccessCard = ({ user }) => {
       const nextToken = response?.apiToken || response?.user?.apiToken || '';
       setToken(nextToken);
       setIsRevealed(Boolean(nextToken));
-      updateUserSession(response?.user || { apiToken: nextToken, isApiEnabled: true });
+      updateUserSession({ ...(response?.user || {}), apiToken: undefined, isApiEnabled: true });
       addToast(text.regenerated, 'success');
     } catch (error) {
       addToast(error?.message || text.regenerateFailed, 'error');

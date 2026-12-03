@@ -93,6 +93,7 @@ const Auth = () => {
   const [forgotEmail, setForgotEmail] = useState('');
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [twoFactorOtp, setTwoFactorOtp] = useState('');
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
 
   const handleGoBack = () => {
     navigate('/');
@@ -167,7 +168,7 @@ const countryOptions = useMemo(() => {
       return;
     }
 
-    if (location.search.includes('token=')) return;
+    if (location.search.includes('code=')) return;
     if (location.search.includes('status=')) return;
 
     const normalizedStatus = normalizeAccountStatus(user?.status || blockedStatus);
@@ -185,7 +186,7 @@ const countryOptions = useMemo(() => {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
+    const token = params.get('code');
     const callbackStatus = normalizeAccountStatus(params.get('status'));
     if ((!token && !callbackStatus) || oauthHandledRef.current) return;
 
@@ -193,6 +194,7 @@ const countryOptions = useMemo(() => {
 
     const handleGoogleCallback = async () => {
       const result = await loginWithGoogle();
+      if (result?.requires2FA) { oauthHandledRef.current = false; return; }
 
       if (result?.redirectTo) {
         if (result?.status === 'pending') {
@@ -346,7 +348,7 @@ const countryOptions = useMemo(() => {
     event.preventDefault();
 
     if (isTwoFactorStep) {
-      if (twoFactorOtp.length !== 6) {
+      if ((twoFactorOtp.length !== (useRecoveryCode ? 32 : 6))) {
         addToast(
           dir === 'rtl'
             ? 'أدخل رمز التحقق المكون من 6 أرقام.'
@@ -816,7 +818,7 @@ const countryOptions = useMemo(() => {
                             {dir === 'rtl' ? 'رمز التحقق مطلوب' : 'Verification code required'}
                           </p>
                           <p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">
-                            {dir === 'rtl'
+                            {twoFactorChallenge?.method === 'totp' ? 'Enter the six-digit code from your authenticator app.' : dir === 'rtl'
                               ? 'تحقق من بريدك الإلكتروني وأدخل الرمز المكون من 6 أرقام لإكمال تسجيل الدخول.'
                               : 'Check your email and enter the 6-digit code to complete sign-in.'}
                           </p>
@@ -829,7 +831,9 @@ const countryOptions = useMemo(() => {
                       </div>
                     </div>
 
-                    <OtpInput value={twoFactorOtp} onChange={setTwoFactorOtp} disabled={isLoading} />
+                    {twoFactorChallenge?.method === 'totp' && <p>Enter the code from your authenticator app. Lost access? Use a recovery code, or contact support for controlled recovery.</p>}
+                    {twoFactorChallenge?.method === 'totp' && <button type="button" onClick={() => {setUseRecoveryCode(!useRecoveryCode);setTwoFactorOtp('');}}>{useRecoveryCode ? 'Use authenticator' : 'Use recovery code'}</button>}
+                    {useRecoveryCode ? <input aria-label="Recovery code" autoComplete="off" value={twoFactorOtp} maxLength={32} onChange={e=>setTwoFactorOtp(e.target.value.trim().toLowerCase())} /> : <OtpInput value={twoFactorOtp} onChange={setTwoFactorOtp} disabled={isLoading} />}
                   </motion.div>
                 )}
               </AnimatePresence>

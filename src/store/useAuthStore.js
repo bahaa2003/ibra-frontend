@@ -7,7 +7,7 @@ import {
   isApprovedAccountStatus,
   normalizeAccountStatus,
 } from '../utils/accountStatus';
-import { getDefaultRouteForRole, normalizeAuthUser, userHasPermission } from '../utils/authRoles';
+import { getDefaultRouteForRole, normalizeAuthUser, userHasPermission, sanitizePersistedUser } from '../utils/authRoles';
 import { formatAuthErrorMessage } from '../utils/authErrorMessages';
 import { devLogger } from '../utils/devLogger';
 
@@ -106,6 +106,7 @@ const useAuthStore = create(
             const challenge = {
               requires2FA: true,
               tempToken: response.tempToken,
+              method: response.method || 'email',
               requestId: response.requestId,
               email: response.email || email,
             };
@@ -192,6 +193,7 @@ const useAuthStore = create(
             tempToken: challenge.tempToken,
             requestId: challenge.requestId,
             otp,
+            method: challenge.method,
           });
           const outcome = buildAuthOutcome(response.user);
 
@@ -239,6 +241,10 @@ const useAuthStore = create(
         });
         try {
           const response = await apiClient.auth.loginWithGoogle();
+          if (response?.requires2FA) {
+            set({ twoFactorChallenge: response, isLoading: false, user: null, token: null, isAuthenticated: false });
+            return { ok: true, requires2FA: true, canAccessApp: false };
+          }
           if (response?.profileCompletionToken) {
             set({
               user: null,
@@ -438,6 +444,7 @@ const useAuthStore = create(
       },
 
       logout: async () => {
+        const logoutToken = get().token;
         profileRefreshRequest = null;
         set({
           user: null,
@@ -453,7 +460,7 @@ const useAuthStore = create(
         });
 
         try {
-          await apiClient.auth.logout?.();
+          await apiClient.auth.logout?.(logoutToken);
         } catch {
           // Frontend state reset above remains the primary guard.
         }
@@ -524,7 +531,7 @@ const useAuthStore = create(
     {
       name: 'auth-storage',
       partialize: (state) => ({
-        user: normalizeAuthUser(state.user),
+        user: sanitizePersistedUser(normalizeAuthUser(state.user)),
         token: state.token,
         isAuthenticated: state.isAuthenticated,
         blockedStatus: state.blockedStatus,
@@ -534,8 +541,8 @@ const useAuthStore = create(
       merge: (persistedState, currentState) => ({
         ...currentState,
         ...(persistedState || {}),
-        user: normalizeAuthUser(persistedState?.user),
-        blockedUser: normalizeAuthUser(persistedState?.blockedUser),
+        user: sanitizePersistedUser(normalizeAuthUser(persistedState?.user)),
+        blockedUser: sanitizePersistedUser(normalizeAuthUser(persistedState?.blockedUser)),
       }),
     }
   )

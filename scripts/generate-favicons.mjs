@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import toIco from 'to-ico';
+import { pngToIco } from './png-to-ico.mjs';
 
 const repoRoot = process.cwd();
 const inputPath = path.join(repoRoot, 'src', 'assets', 'ibra.png');
@@ -39,7 +39,7 @@ const main = async () => {
     fs.writeFile(path.join(outDir, 'apple-touch-icon.png'), png180),
   ]);
 
-  const ico = await toIco([png16, png32]);
+  const ico = pngToIco([png16, png32]);
   await fs.writeFile(path.join(outDir, 'favicon.ico'), ico);
 
   // Optional: also keep a higher-res PNG for Android/desktop shortcuts.
