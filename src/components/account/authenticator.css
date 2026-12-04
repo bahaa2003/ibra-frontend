@@ -1,0 +1,350 @@
+.ibra-mfa {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 540px;
+  min-width: 0;
+  margin: 20px auto;
+  padding: clamp(16px, 4vw, 30px);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-radius: 24px;
+  border: 1px solid rgba(213, 170, 94, .32);
+  background: var(--color-card, #17120c);
+  color: var(--color-text, #f7efe1);
+  text-align: right;
+  line-height: 1.8;
+}
+
+.ibra-mfa * {
+  box-sizing: border-box;
+}
+
+.ibra-mfa-header {
+  text-align: center;
+  padding: 8px 0 12px;
+}
+
+.ibra-mfa-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 66px;
+  height: 66px;
+  margin: 0 auto 16px;
+  border: 1px solid rgba(213, 170, 94, .32);
+  border-radius: 22px;
+  color: #d9b46e;
+  background: rgba(213, 170, 94, .09);
+}
+
+.ibra-mfa-eyebrow {
+  font-size: 12px;
+  color: var(--color-primary, #d9b46e);
+  font-weight: 700;
+}
+
+.ibra-mfa h2 {
+  font-size: clamp(22px, 5vw, 29px);
+  font-weight: 800;
+  line-height: 1.4;
+  margin: 6px 0 8px;
+}
+
+.ibra-mfa h3 {
+  font-size: 19px;
+  font-weight: 750;
+  margin: 0;
+}
+
+.ibra-mfa p {
+  font-size: 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ibra-mfa-header p,
+.ibra-mfa-small {
+  color: var(--color-text-secondary, #bdb2a2);
+}
+
+.ibra-mfa-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 11px;
+  background: rgba(213, 170, 94, .07);
+  border-radius: 12px;
+}
+
+.ibra-mfa-active-dot,
+.ibra-mfa-inactive-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ibra-mfa-active-dot {
+  background: #45c58b;
+}
+
+.ibra-mfa-inactive-dot {
+  background: #d9b46e;
+}
+
+.ibra-mfa-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 0;
+}
+
+.ibra-mfa-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ibra-mfa-step > span {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 27px;
+  height: 27px;
+  flex-shrink: 0;
+  color: #17110a;
+  background: #d9b46e;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ibra-mfa-qr {
+  background: #fff;
+  padding: 12px;
+  width: min(230px, 100%);
+  margin: 8px auto;
+  border-radius: 16px;
+}
+
+.ibra-mfa-qr img {
+  width: 100%;
+  height: auto;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.ibra-mfa-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity .15s ease, background .15s ease;
+}
+
+.ibra-mfa-btn:disabled {
+  cursor: not-allowed;
+  opacity: .46;
+}
+
+.ibra-mfa-primary {
+  background: #e4b96d;
+  border: 1px solid #e4b96d;
+  color: #17110a;
+}
+
+.ibra-mfa-primary:hover:not(:disabled) {
+  background: #f2ce91;
+}
+
+.ibra-mfa-secondary {
+  border: 1px solid rgba(213, 170, 94, .4);
+  background: transparent;
+  color: var(--color-text, #f7efe1);
+}
+
+.ibra-mfa-danger {
+  color: #f87171;
+  border: 1px solid rgba(248, 113, 113, .35);
+  background: rgba(248, 113, 113, .06);
+}
+
+.ibra-mfa-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ibra-mfa-input,
+.ibra-mfa-otp,
+.ibra-mfa-recovery-input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  border: 1px solid rgba(213, 170, 94, .35);
+  border-radius: 12px;
+  background: rgba(213, 170, 94, .045);
+  color: inherit;
+  padding: 12px;
+  outline: none;
+}
+
+.ibra-mfa-otp {
+  font-size: 24px;
+  text-align: center;
+  letter-spacing: .35em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ibra-mfa-input:focus,
+.ibra-mfa-otp:focus,
+.ibra-mfa-recovery-input:focus {
+  border-color: #d9b46e;
+  box-shadow: 0 0 0 3px rgba(213, 170, 94, .12);
+}
+
+.ibra-mfa-details {
+  min-width: 0;
+  border: 1px solid rgba(213, 170, 94, .2);
+  border-radius: 12px;
+  padding: 13px;
+}
+
+.ibra-mfa-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary, #d9b46e);
+}
+
+.ibra-mfa-key {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(213, 170, 94, .08);
+}
+
+.ibra-mfa-key code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.ibra-mfa-key button {
+  color: var(--color-primary, #d9b46e);
+  flex-shrink: 0;
+  padding: 8px;
+  cursor: pointer;
+}
+
+.ibra-mfa-note,
+.ibra-mfa-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 13px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.ibra-mfa-note {
+  color: var(--color-text-secondary, #bdb2a2);
+  background: rgba(213, 170, 94, .07);
+  border: 1px solid rgba(213, 170, 94, .17);
+}
+
+.ibra-mfa-error {
+  background: rgba(239, 68, 68, .08);
+  border: 1px solid rgba(239, 68, 68, .3);
+  color: #ef7777;
+}
+
+.ibra-mfa-note svg,
+.ibra-mfa-error svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+.ibra-mfa-codes {
+  display: grid;
+  gap: 8px;
+  background: rgba(213, 170, 94, .05);
+  padding: 12px;
+  border-radius: 12px;
+}
+
+.ibra-mfa-codes code {
+  display: block;
+  padding: 7px;
+  font-size: clamp(10px, 2.6vw, 13px);
+  overflow-wrap: anywhere;
+  text-align: center;
+  user-select: all;
+}
+
+.ibra-mfa-gold {
+  color: #d9b46e;
+}
+
+.ibra-mfa-footer {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--color-text-secondary, #bdb2a2);
+}
+
+.ibra-mfa-spinner {
+  animation: ibra-mfa-spin 1s linear infinite;
+}
+
+@keyframes ibra-mfa-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ibra-mfa-btn { transition: none; }
+  .ibra-mfa-spinner { animation: none; }
+}
+
+.ibra-mfa-login-help {
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+  color: var(--color-text-secondary);
+}
+
+.ibra-mfa-login-action {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid rgba(213, 170, 94, .30);
+  border-radius: 12px;
+  color: var(--color-primary, #d9b46e);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}

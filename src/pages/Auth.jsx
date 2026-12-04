@@ -24,6 +24,7 @@ import AuthHeroVisual from '../components/auth/AuthHeroVisual';
 import AuthGoldDustBackground from '../components/auth/AuthGoldDustBackground';
 import authAtmosphereConfig from '../components/auth/authAtmosphereConfig';
 import OtpInput from '../components/account/OtpInput';
+import '../components/account/authenticator.css';
 import { useLanguage } from '../context/LanguageContext';
 import { useToast } from '../components/ui/Toast';
 import useSystemStore from '../store/useSystemStore';
@@ -287,6 +288,16 @@ const countryOptions = useMemo(() => {
 
     if (result.requires2FA) {
       setTwoFactorOtp('');
+      setUseRecoveryCode(false);
+      if (result.method === 'totp' || useAuthStore.getState().twoFactorChallenge?.method === 'totp') {
+        addToast(
+          dir === 'rtl'
+            ? 'أدخل رمز التحقق من تطبيق المصادقة.'
+            : 'Enter the code from your authenticator app.',
+          'success'
+        );
+        return;
+      }
       addToast(
         dir === 'rtl'
           ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني.'
@@ -344,6 +355,24 @@ const countryOptions = useMemo(() => {
 
   const isTwoFactorStep = isLogin && Boolean(twoFactorChallenge);
 
+  const returnToLogin = () => {
+    if (isLoading) return;
+
+    clearTwoFactorChallenge?.();
+    setTwoFactorOtp('');
+    setUseRecoveryCode(false);
+    setEmail('');
+    setPassword('');
+    setShowPassword(false);
+    setErrors({});
+    setIsLogin(true);
+    setRegisterStep(0);
+
+    useAuthStore.setState({ error: null });
+
+    navigate('/auth?mode=login', { replace: true });
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
 
@@ -351,8 +380,8 @@ const countryOptions = useMemo(() => {
       if ((twoFactorOtp.length !== (useRecoveryCode ? 32 : 6))) {
         addToast(
           dir === 'rtl'
-            ? 'أدخل رمز التحقق المكون من 6 أرقام.'
-            : 'Enter the 6-digit verification code.',
+            ? (useRecoveryCode ? 'أدخل كود الاسترداد المكون من 32 حرفًا.' : 'أدخل رمز التحقق المكون من 6 أرقام.')
+            : (useRecoveryCode ? 'Enter the 32-character recovery code.' : 'Enter the 6-digit verification code.'),
           'error'
         );
         return;
@@ -818,7 +847,7 @@ const countryOptions = useMemo(() => {
                             {dir === 'rtl' ? 'رمز التحقق مطلوب' : 'Verification code required'}
                           </p>
                           <p className="mt-1 text-sm leading-6 text-[var(--color-text-secondary)]">
-                            {twoFactorChallenge?.method === 'totp' ? 'Enter the six-digit code from your authenticator app.' : dir === 'rtl'
+                            {twoFactorChallenge?.method === 'totp' ? (dir === 'rtl' ? 'افتح تطبيق المصادقة وأدخل الرمز المكون من 6 أرقام.' : 'Enter the six-digit code from your authenticator app.') : dir === 'rtl'
                               ? 'تحقق من بريدك الإلكتروني وأدخل الرمز المكون من 6 أرقام لإكمال تسجيل الدخول.'
                               : 'Check your email and enter the 6-digit code to complete sign-in.'}
                           </p>
@@ -831,9 +860,25 @@ const countryOptions = useMemo(() => {
                       </div>
                     </div>
 
-                    {twoFactorChallenge?.method === 'totp' && <p>Enter the code from your authenticator app. Lost access? Use a recovery code, or contact support for controlled recovery.</p>}
-                    {twoFactorChallenge?.method === 'totp' && <button type="button" onClick={() => {setUseRecoveryCode(!useRecoveryCode);setTwoFactorOtp('');}}>{useRecoveryCode ? 'Use authenticator' : 'Use recovery code'}</button>}
-                    {useRecoveryCode ? <input aria-label="Recovery code" autoComplete="off" value={twoFactorOtp} maxLength={32} onChange={e=>setTwoFactorOtp(e.target.value.trim().toLowerCase())} /> : <OtpInput value={twoFactorOtp} onChange={setTwoFactorOtp} disabled={isLoading} />}
+                    {twoFactorChallenge?.method === 'totp' && <p className="ibra-mfa-login-help">
+      {dir === 'rtl'
+        ? 'فقدت الوصول إلى التطبيق؟ استخدم أحد أكواد الاسترداد أو تواصل مع الدعم.'
+        : 'Lost access? Use a recovery code or contact support.'}
+    </p>}
+                    {twoFactorChallenge?.method === 'totp' && <button
+      type="button"
+      className="ibra-mfa-login-action"
+      disabled={isLoading}
+      onClick={() => {
+        setUseRecoveryCode(!useRecoveryCode);
+        setTwoFactorOtp('');
+      }}
+    >
+      {useRecoveryCode
+        ? (dir === 'rtl' ? 'استخدام تطبيق المصادقة' : 'Use authenticator')
+        : (dir === 'rtl' ? 'استخدام كود الاسترداد' : 'Use recovery code')}
+    </button>}
+                    {useRecoveryCode ? <input className="ibra-mfa-recovery-input" dir="ltr" disabled={isLoading} placeholder={dir === 'rtl' ? 'أدخل كود الاسترداد' : 'Enter recovery code'} aria-label={dir === 'rtl' ? 'كود الاسترداد' : 'Recovery code'} autoComplete="off"  value={twoFactorOtp} maxLength={32} onChange={e=>setTwoFactorOtp(e.target.value.trim().toLowerCase())} /> : <OtpInput value={twoFactorOtp} onChange={setTwoFactorOtp} disabled={isLoading} />}
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -861,7 +906,9 @@ const countryOptions = useMemo(() => {
                           })}
                         </p>
                         <p className="mt-1 text-sm leading-6 text-rose-700 dark:text-rose-100/92">
-                          {storeError}
+                          {isTwoFactorStep && dir === 'rtl'
+                            ? 'تعذر التحقق من الرمز. تأكد من صحته وصلاحيته ثم حاول مرة أخرى.'
+                            : storeError}
                         </p>
                       </div>
                     </div>
@@ -894,6 +941,27 @@ const countryOptions = useMemo(() => {
                       : t('auth.signUp'))}
                 {!isLoading && <ArrowRight className={`h-4 w-4 ${dir === 'rtl' ? 'mr-1 rotate-180' : 'ml-1'}`} />}
               </Button>
+
+              {isTwoFactorStep && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={returnToLogin}
+                  className="ibra-mfa-login-action"
+                >
+                  <ArrowRight
+                    className={cn(
+                      'h-4 w-4 shrink-0',
+                      dir === 'rtl' ? '' : 'rotate-180'
+                    )}
+                  />
+                  <span className="mx-2">
+                    {dir === 'rtl'
+                      ? 'العودة إلى تسجيل الدخول'
+                      : 'Back to sign in'}
+                  </span>
+                </button>
+              )}
 
               {!isTwoFactorStep && (
               <div className="space-y-3 pt-2">
