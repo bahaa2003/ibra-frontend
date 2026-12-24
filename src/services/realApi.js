@@ -2521,13 +2521,6 @@ const realApi = {
     },
   },
 
-  // ── Seasonal look (New Year): public read, ADMIN write ───────────────────
-  seasonal: {
-    get: async () => unwrap(await http.get('/theme/seasonal')),
-    getAdmin: async () => unwrap(await http.get('/admin/theme/seasonal')),
-    save: async (body) => unwrap(await http.put('/admin/theme/seasonal', body)),
-  },
-
   // ── Orders ───────────────────────────────────────────────────────────────
   orders: {
     /**

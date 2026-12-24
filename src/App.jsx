@@ -7,7 +7,6 @@ import AppBootLoader from './components/app/AppBootLoader';
 import FirstVisitNotice from './components/app/FirstVisitNotice';
 import RouteWarmup from './components/app/RouteWarmup';
 import SessionBootstrap from './components/app/SessionBootstrap';
-import { ChristmasLayer } from './components/seasonal/Christmas';
 import { LanguageProvider } from './context/LanguageContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { ToastProvider } from './components/ui/Toast';
@@ -50,7 +49,6 @@ const AdminSupervisors = lazy(() => import('./pages/admin/AdminSupervisors'));
 const AdminSuppliers = lazy(() => import('./pages/admin/AdminSuppliers'));
 const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
 const AdminUserTransactions = lazy(() => import('./pages/admin/AdminUserTransactions'));
-const AdminSeasonalTheme = lazy(() => import('./pages/admin/AdminSeasonalTheme'));
 const AddBalance = lazy(() => import('./pages/AddBalance'));
 const PaymentDetails = lazy(() => import('./pages/PaymentDetails'));
 
@@ -262,14 +260,6 @@ function App() {
                   )}
                 />
                 <Route
-                  path="/admin/seasonal-theme"
-                  element={(
-                    <ProtectedRoute roles={ADMIN_ROLES}>
-                      {renderSuspended(<AdminSeasonalTheme />)}
-                    </ProtectedRoute>
-                  )}
-                />
-                <Route
                   path="/admin/groups"
                   element={(
                     <AdminRoute permissions="groups.manage">
@@ -346,7 +336,6 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <FloatingWhatsApp />
-            <ChristmasLayer />
           </BrowserRouter>
         </ToastProvider>
       </LanguageProvider>

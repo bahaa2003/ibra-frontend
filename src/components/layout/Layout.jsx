@@ -8,7 +8,6 @@ import StoreFooter from '../home/StoreFooter';
 import { useLanguage } from '../../context/LanguageContext';
 import useAuthStore from '../../store/useAuthStore';
 import { isAdminRole } from '../../utils/authRoles';
-import { ChristmasBanner } from '../seasonal/Christmas';
 import {
   getDashboardPathForRole,
   getPreviousVisitedPath,
@@ -149,7 +148,6 @@ const Layout = () => {
 
         <main className={`min-w-0 flex-1 overflow-x-hidden px-3 py-5 sm:px-4 md:px-6 md:py-6 lg:px-8 lg:py-8 ${isHomePage ? 'scrollbar-hide' : ''}`}>
           <div className="mx-auto w-full min-w-0 max-w-[var(--shell-max-width)] animate-[page-fade-in_0.35s_ease-out]">
-            {!location.pathname.startsWith('/admin') ? <ChristmasBanner ar={dir === 'rtl'} /> : null}
             <Outlet />
           </div>
         </main>
@@ -213,7 +211,6 @@ const PublicProductsLayout = () => {
         </div>
         <main className="px-3 sm:px-4 md:px-6 lg:px-8">
           <div className="mx-auto w-full max-w-[var(--shell-max-width)] animate-[page-fade-in_0.35s_ease-out]">
-            <ChristmasBanner ar={dir === 'rtl'} />
             <Outlet />
           </div>
         </main>

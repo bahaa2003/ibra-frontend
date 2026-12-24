@@ -10,7 +10,6 @@ import brandIconImage from '../../assets/logo-optimized.webp';
 import brandWordmarkImage from '../../assets/ibra.png';
 import { formatWalletAmount } from '../../utils/storefront';
 import { getLogoTargetForRole, isAdminRole } from '../../utils/authRoles';
-import { ChristmasHat } from '../seasonal/Christmas';
 
 const Header = ({ toggleSidebar }) => {
   const navigate = useNavigate();
@@ -40,16 +39,13 @@ const Header = ({ toggleSidebar }) => {
             onClick={() => navigate(logoTargetPath)}
             className="flex min-w-0 max-w-[calc(100vw-15.5rem)] items-center gap-2 [direction:ltr] transition-all hover:-translate-y-0.5 sm:max-w-none sm:gap-2.5"
           >
-            <span className="relative inline-flex shrink-0">
-              <img
-                src={brandIconImage}
-                alt="IBRA Store"
-                loading="eager"
-                decoding="async"
-                className="h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12"
-              />
-              <ChristmasHat />
-            </span>
+            <img
+              src={brandIconImage}
+              alt="IBRA Store"
+              loading="eager"
+              decoding="async"
+              className="h-11 w-11 shrink-0 object-contain sm:h-12 sm:w-12"
+            />
 
             <div className="min-w-0 text-left">
               <img

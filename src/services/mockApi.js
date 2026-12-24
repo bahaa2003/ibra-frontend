@@ -611,14 +611,7 @@ const defaultPaymentSettings = {
 
 // --- Mock API Service ---
 const mockApi = {
-
-  // --- Seasonal look (New Year): off in mock mode ---
-  seasonal: {
-    get: async () => ({ christmas: { enabled: false } }),
-    getAdmin: async () => ({ christmas: { enabled: false } }),
-    save: async (body) => body,
-  },
-
+  
   // --- Auth & Users ---
   auth: {
     login: async (email, password) => {
